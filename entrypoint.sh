@@ -7,6 +7,15 @@ CONF="/tmp/tinyproxy.conf"
 : "${PROXY_USER:?must be set, refusing to start an open proxy}"
 : "${PROXY_PASS:?must be set, refusing to start an open proxy}"
 
+# tinyproxy splits config lines on whitespace and has no quoting, so a space,
+# quote or newline would break the BasicAuth line or add a directive.
+case "${PROXY_USER}${PROXY_PASS}" in
+    *[!A-Za-z0-9._~-]*)
+        echo "PROXY_USER and PROXY_PASS may only contain A-Z a-z 0-9 . _ ~ -" >&2
+        exit 1
+        ;;
+esac
+
 cat /etc/tinyproxy/tinyproxy.conf > "$CONF"
 
 echo "LogLevel ${LOG_LEVEL:-Connect}" >> "$CONF"

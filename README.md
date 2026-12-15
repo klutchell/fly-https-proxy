@@ -22,7 +22,8 @@ Client (HTTPS_PROXY=https://user:pass@proxy.klutchell.dev:443)
 | `ALLOWED_IPS` | `fly secrets` | Comma-separated IP allowlist |
 | `LOG_LEVEL` | `fly.toml [env]` | tinyproxy log level (default: `Connect`) |
 
-The proxy refuses to start unless both `PROXY_USER` and `PROXY_PASS` are set.
+The proxy refuses to start unless both `PROXY_USER` and `PROXY_PASS` are set,
+and each uses only `A-Z a-z 0-9 . _ ~ -`.
 
 ## Deploy
 
