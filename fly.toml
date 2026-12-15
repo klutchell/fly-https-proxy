@@ -1,5 +1,5 @@
-app = 'your-app-name'
-primary_region = 'yyz'
+app = 'billowing-sea-889'
+primary_region = 'iad'
 
 [build]
 
