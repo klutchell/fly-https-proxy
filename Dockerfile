@@ -6,7 +6,8 @@ RUN apk add --no-cache tinyproxy
 COPY tinyproxy.conf /etc/tinyproxy/tinyproxy.conf
 COPY entrypoint.sh /usr/local/bin/
 
-USER nobody
+# nobody in Alpine's base layout. hadolint DL3066 wants the numeric form.
+USER 65534:65534
 
 EXPOSE 8888
 
