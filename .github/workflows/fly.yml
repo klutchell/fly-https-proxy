@@ -67,6 +67,7 @@ jobs:
 
       # A CONNECT without credentials must get 407 from tinyproxy, over TLS with a
       # valid cert for PROXY_HOST. A 200 means BasicAuth is off: an open proxy.
+      # A 403 means ALLOWED_IPS rejected the runner before auth, so retries can't help.
       # The loop covers a machine that is still resuming from suspend.
       - name: Check proxy
         env:
@@ -78,6 +79,10 @@ jobs:
             echo "CONNECT returned ${status}"
             case "${status}" in
               407) exit 0 ;;
+              403)
+                echo "::error::ALLOWED_IPS rejected the runner, so the auth check can't run."
+                exit 1
+                ;;
               200)
                 echo "::error::${PROXY_HOST} accepted a CONNECT without credentials."
                 exit 1
