@@ -1,0 +1,95 @@
+---
+name: Fly Deploy
+
+# No pull_request trigger: a fork PR must never reach FLY_API_TOKEN.
+on:
+  push:
+    branches:
+      - main
+    # A workflow change deploys too, so a pipeline change gets tested on merge.
+    paths:
+      - fly.toml
+      - Dockerfile
+      - entrypoint.sh
+      - tinyproxy.conf
+      - .github/workflows/fly.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Queue deploys, never cancel one halfway through.
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+env:
+  # renovate: datasource=github-releases depName=superfly/flyctl extractVersion=^v(?<version>.+)$
+  FLYCTL_VERSION: 0.5.34
+
+jobs:
+  deploy:
+    name: Deploy
+    # workflow_dispatch accepts any ref. The environment's branch policy holds
+    # FLY_API_TOKEN back from every ref but main; the `if` skips those runs cleanly.
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Check configuration
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::error::Set the FLY_API_TOKEN secret of the production environment."
+            exit 1
+          fi
+
+      # https://github.com/actions/checkout
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # https://github.com/superfly/flyctl-actions
+      # The action installs only the `flyctl` binary, not the `fly` link.
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        with:
+          version: ${{ env.FLYCTL_VERSION }}
+
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only
+
+      # A CONNECT without credentials must get 407 from tinyproxy, over TLS with a
+      # valid cert for PROXY_HOST. A 200 means BasicAuth is off: an open proxy.
+      # A 403 means ALLOWED_IPS rejected the runner before auth, so retries can't help.
+      # The loop covers a machine that is still resuming from suspend.
+      - name: Check proxy
+        env:
+          PROXY_HOST: proxy.klutchell.dev
+        run: |
+          for _ in $(seq 6); do
+            status="$(curl -sS -o /dev/null -w '%{http_connect}' --max-time 15 \
+              --proxy "https://${PROXY_HOST}:443" https://example.com || true)"
+            echo "CONNECT returned ${status}"
+            case "${status}" in
+              407) exit 0 ;;
+              403)
+                echo "::error::ALLOWED_IPS rejected the runner, so the auth check can't run."
+                exit 1
+                ;;
+              200)
+                echo "::error::${PROXY_HOST} accepted a CONNECT without credentials."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+
+          echo "::error::${PROXY_HOST} did not reject an unauthenticated CONNECT."
+          exit 1

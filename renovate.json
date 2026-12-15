@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>klutchell/renovate-config"],
+  "packageRules": [
+    {
+      "description": "A merge that changes either file deploys to production. The proxy is public and holds its auth secrets in the runtime env, and flyctl holds the deploy token, so review each update.",
+      "matchFileNames": ["Dockerfile", ".github/workflows/fly.yml"],
+      "automerge": false
+    }
+  ]
+}
