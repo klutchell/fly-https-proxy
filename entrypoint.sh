@@ -3,13 +3,14 @@ set -eu
 
 CONF="/tmp/tinyproxy.conf"
 
+# The proxy is public, so it never runs without BasicAuth.
+: "${PROXY_USER:?must be set, refusing to start an open proxy}"
+: "${PROXY_PASS:?must be set, refusing to start an open proxy}"
+
 cat /etc/tinyproxy/tinyproxy.conf > "$CONF"
 
 echo "LogLevel ${LOG_LEVEL:-Connect}" >> "$CONF"
-
-if [ -n "${PROXY_USER:-}" ] && [ -n "${PROXY_PASS:-}" ]; then
-    echo "BasicAuth ${PROXY_USER} ${PROXY_PASS}" >> "$CONF"
-fi
+echo "BasicAuth ${PROXY_USER} ${PROXY_PASS}" >> "$CONF"
 
 if [ -n "${ALLOWED_IPS:-}" ]; then
     echo "$ALLOWED_IPS" | tr ',' '\n' | while read -r ip; do
